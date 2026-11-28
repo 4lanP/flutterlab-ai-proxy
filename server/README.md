@@ -2,7 +2,7 @@
 
 Yêu cầu Node.js 22. Không cần npm install. Khóa Gemini chỉ tồn tại ở server.
 App gửi `{ "questionId": 1, "language": "vi" }` tới `POST /explain` để giải thích câu trong ngân hàng, hoặc `{ "question": "Flutter là gì?", "language": "vi" }` tới `POST /ask` để hỏi tự do.
-Server tự tạo prompt; `/ask` nhận tối đa 500 ký tự. Ngôn ngữ hợp lệ: `vi`, `en`, `bilingual`. Payload có prompt hay trường khác bị từ chối.
+Server tự tạo prompt; `/ask` nhận tối đa 500 ký tự và không yêu cầu mã truy cập. `/explain` vẫn yêu cầu `AI_ACCESS_CODE`. Ngôn ngữ hợp lệ: `vi`, `en`, `bilingual`; payload có prompt hay trường khác bị từ chối.
 
 ## Chạy thử không dùng hạn mức AI
 
@@ -21,14 +21,16 @@ $env:AI_ACCESS_CODE = Read-Host 'Tạo mã truy cập demo riêng cho nhóm'
 node server/server.js
 ```
 
-`GET /health` trả `configured: true` khi đã đặt cả hai biến. Thiếu cấu hình,
-server trả 503 và app vẫn dùng lời giải JSON. Đóng terminal để xóa biến của phiên.
+`GET /health` trả `configured: true` khi có `GEMINI_API_KEY` và có thêm
+`accessCodeRequired: true/false`. Câu hỏi mở cần khóa Gemini; `/explain` cần cả mã
+truy cập. Đóng terminal để xóa biến của phiên.
 
 ## Chạy AI thật
 
-Trên server, đặt `GEMINI_API_KEY` từ nhà cung cấp và `AI_ACCESS_CODE` là mã ngẫu
-nhiên riêng cho nhóm. Bỏ `AI_UPSTREAM` để dùng model mặc định. Không commit hai
-giá trị này và không đưa chúng vào `--dart-define`.
+Trên server, đặt `GEMINI_API_KEY` từ nhà cung cấp. `AI_ACCESS_CODE` chỉ cần nếu
+muốn giữ endpoint `/explain` bảo vệ bằng mã; `/ask` cho phép hỏi tự do không mã
+nhưng có giới hạn nghiêm ngặt theo IP và ngân sách. Bỏ `AI_UPSTREAM` để dùng model
+mặc định. Không commit các giá trị bí mật và không đưa khóa Gemini vào app.
 
 ```powershell
 # Chỉ URL được đưa vào app; app tự suy ra /ask từ /explain.
@@ -59,9 +61,9 @@ server cùng phiên bản vì giao thức prompt cũ đã bị loại bỏ.
 
 ## Giới hạn bảo vệ
 
-- Không có mã hoặc mã sai: 401; câu không hợp lệ: 400; body trên 4 KB: 413; `/ask` giới hạn 500 ký tự.
-- Tối đa 6 request/phút/IP, kể cả cache; không tin header X-Forwarded-For.
-- Tối đa 2 yêu cầu AI đồng thời, 100 lần gọi nhà cung cấp/ngày UTC.
+- `/explain` không có mã hoặc mã sai: 401; câu không hợp lệ: 400; body trên 4 KB: 413; `/ask` giới hạn 500 ký tự.
+- `/ask` công khai nhưng tối đa 3 request/phút/IP và 100 lần gọi nhà cung cấp/ngày UTC; lượt cache vẫn tính vào hạn mức phút.
+- `/explain` tối đa 30 request/phút/IP và 1.000 lần gọi nhà cung cấp/ngày UTC. Cả hai route dùng chung giới hạn 2 yêu cầu AI đồng thời.
 - Giới hạn đầu ra 600 token, timeout nhà cung cấp 55 giây; lỗi trả thông báo chung.
 - Cache 30 phút theo mã câu hoặc nội dung câu hỏi và ngôn ngữ; không cache lỗi. Không tự retry gây tốn lượt.
 - Test chỉ dùng fetch giả và khóa giả: `node --test server/server.test.js`.
