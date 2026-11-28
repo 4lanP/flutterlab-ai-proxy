@@ -13,7 +13,8 @@ function createServer(options = {}) {
       const { status, body } = core.health();
       return reply(status, body);
     }
-    if (req.method !== 'POST' || req.url !== '/explain') {
+    const aiRoute = req.url === '/explain' || req.url === '/ask';
+    if (req.method !== 'POST' || !aiRoute) {
       return reply(404, { error: 'not_found' });
     }
     let rawBody = '';
@@ -24,6 +25,7 @@ function createServer(options = {}) {
     const { status, body } = await core.handle({
       authHeader: req.headers.authorization || '',
       rawBody,
+      mode: req.url === '/ask' ? 'ask' : 'explain',
       // Bỏ qua X-Forwarded-For vì client tự khai được; sau reverse proxy mọi
       // request dùng chung một hạn mức theo IP của proxy.
       ip: req.socket.remoteAddress || 'unknown',

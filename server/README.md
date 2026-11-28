@@ -1,9 +1,8 @@
 # AI proxy cho bản demo
 
 Yêu cầu Node.js 22. Không cần npm install. Khóa Gemini chỉ tồn tại ở server.
-App chỉ gửi `{ "questionId": 1, "language": "vi" }` tới `POST /explain`.
-Server tự lấy câu hỏi, code, lựa chọn và lời giải từ JSON trong repo để tạo prompt.
-Ngôn ngữ hợp lệ: `vi`, `en`, `bilingual`. Payload có prompt hay trường khác bị từ chối.
+App gửi `{ "questionId": 1, "language": "vi" }` tới `POST /explain` để giải thích câu trong ngân hàng, hoặc `{ "question": "Flutter là gì?", "language": "vi" }` tới `POST /ask` để hỏi tự do.
+Server tự tạo prompt; `/ask` nhận tối đa 500 ký tự. Ngôn ngữ hợp lệ: `vi`, `en`, `bilingual`. Payload có prompt hay trường khác bị từ chối.
 
 ## Chạy thử không dùng hạn mức AI
 
@@ -32,8 +31,14 @@ nhiên riêng cho nhóm. Bỏ `AI_UPSTREAM` để dùng model mặc định. Kh�
 giá trị này và không đưa chúng vào `--dart-define`.
 
 ```powershell
-# Chỉ URL được đưa vào app
+# Chỉ URL được đưa vào app; app tự suy ra /ask từ /explain.
 flutter run --dart-define=AI_API_URL=https://your-server.example/explain
+
+# Gọi thử câu hỏi mở với mã truy cập nhóm
+Invoke-RestMethod -Method Post -Uri https://your-server.example/ask `
+  -Headers @{ Authorization = 'Bearer <AI_ACCESS_CODE>' } `
+  -ContentType 'application/json' `
+  -Body '{"question":"Flutter là gì?","language":"vi"}'
 ```
 
 Mở lời giải AI → **Mã truy cập AI** → nhập mã nhóm đã tạo. Mã chỉ giữ trong RAM,
@@ -54,11 +59,11 @@ server cùng phiên bản vì giao thức prompt cũ đã bị loại bỏ.
 
 ## Giới hạn bảo vệ
 
-- Không có mã hoặc mã sai: 401; câu không hợp lệ: 400; body trên 1 KB: 413.
+- Không có mã hoặc mã sai: 401; câu không hợp lệ: 400; body trên 4 KB: 413; `/ask` giới hạn 500 ký tự.
 - Tối đa 6 request/phút/IP, kể cả cache; không tin header X-Forwarded-For.
 - Tối đa 2 yêu cầu AI đồng thời, 100 lần gọi nhà cung cấp/ngày UTC.
 - Giới hạn đầu ra 600 token, timeout nhà cung cấp 55 giây; lỗi trả thông báo chung.
-- Cache 30 phút theo mã câu và ngôn ngữ; không cache lỗi. Không tự retry gây tốn lượt.
+- Cache 30 phút theo mã câu hoặc nội dung câu hỏi và ngôn ngữ; không cache lỗi. Không tự retry gây tốn lượt.
 - Test chỉ dùng fetch giả và khóa giả: `node --test server/server.test.js`.
 
 Đây là cơ chế cho demo một tiến trình server. Mã dùng chung không xác định từng
